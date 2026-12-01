@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """Queue dashboard for the solver VM. Binds 127.0.0.1 only; view from the Mac with
    ssh -N -L 8080:localhost:8080 gto-vm   then open http://localhost:8080
-Reads ~/jobs, ~/results and ~/results/queue.log (written by run_queue.sh) plus /proc, and ~/.worker_status while the
-trial-credit worker exists (gto-vm's cron writes it every minute; older than 3 minutes = worker gone, shown as absent).
-TEMPORARY: the worker parts (WSTAT, worker_status and its uses) can go once gto-worker is terminated (by 2026-11-30)."""
+Reads ~/jobs, ~/results and ~/results/queue.log (written by run_queue.sh) plus /proc."""
 import calendar, collections, html, os, re, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HOME = Path.home()
 JOBS, RES = HOME / "jobs", HOME / "results"
-WSTAT = HOME / ".worker_status"
 FAIL = re.compile(r"^(\S+) FAILED jobs/(\S+)\.json\s*(.*)")
 OK = re.compile(r"^(\S+) ok jobs/([^/]+)/(\S+)\.json solved: (\d+) iterations, exploitability ([\d.]+)% of pot, (\d+)s")
 
@@ -47,19 +44,6 @@ def current_jobs():
         except OSError:
             continue
     return out
-
-
-def worker_status():
-    """-> (cores, [load x3], [(job, seconds running)]) from ~/.worker_status, or None once it is 3 minutes stale."""
-    try:
-        age = time.time() - WSTAT.stat().st_mtime
-        lines = WSTAT.read_text().splitlines()
-    except OSError:
-        return None
-    if age > 180 or len(lines) < 2:
-        return None
-    jobs = [(f[2], int(f[0]) + age) for f in map(str.split, lines[2:]) if len(f) > 2 and f[0].isdigit()]
-    return lines[0].strip(), lines[1].split()[:3], jobs
 
 
 def sysinfo():
@@ -148,10 +132,9 @@ def page():
     kind = lambda sc: "_".join(sc.split("_")[5:6])  # "" single-raised, "3bet", "sqz", ...: an unsolved scenario uses its kind's average
     kavg = {}
     for sc, v in secs.items(): kavg.setdefault(kind(sc), []).extend(v)
-    worker = worker_status()
-    running = [("gto-vm", j, e) for j, e in current_jobs()] + [("worker", j, e) for j, e in (worker[2] if worker else [])]
+    running = [("gto-vm", j, e) for j, e in current_jobs()]
     solving = collections.Counter(j.split("/")[1] for _, j, _ in running)
-    par = max(1, len(running))  # ponytail: ETA = queued solve time / solves running now, ignores per-machine speed
+    par = max(1, len(running))  # ETA = queued solve time / solves running now
     since = (RES / ".since").stat().st_mtime if (RES / ".since").exists() else 0  # older results get re-solved (run_queue.sh)
     count = lambda sc, pat: sum(p.stat().st_mtime > since for p in (RES / sc).glob(pat)) if (RES / sc).is_dir() else 0
     for sc in sorted(d.name for d in JOBS.iterdir() if d.is_dir()):
@@ -170,8 +153,6 @@ def page():
                     f"<td>{nfail or ''}</td><td>{fmt(avg) if avg else '–'}</td><td>{fmt(left * avg / par) if avg and left else '–'}</td></tr>")
     run_list = "".join(f"<li><b>{m}</b><span>{html.escape(j.removeprefix('jobs/').removesuffix('.json'))}</span><time>{fmt(e)}</time></li>"
                        for m, j, e in sorted(running, key=lambda r: -r[2]))
-    wk = (f" · worker <b style='color:var(--ok)'>{len(worker[2])} solving</b>, load {' '.join(worker[1])} ({worker[0]} cores)" if worker
-          else "")
     svc, load, used, total_mem = sysinfo()
     svc_color = "var(--ok)" if svc == "active" else "var(--bad)"
     def fail_row(f):
@@ -214,7 +195,7 @@ table{{border-collapse:collapse;width:100%}}td,th{{padding:4px 8px;text-align:le
 .track{{width:160px;height:10px;background:var(--grid);border-radius:5px;overflow:hidden;display:flex}}.track i{{height:100%;background:var(--ok)}}td small{{color:var(--mut)}}code{{font-size:12px}}</style>
 <h2>Solver queue: {tot_done}/{tot_all} flops ({pct:.1f}%)</h2>
 <div class=hero role=progressbar aria-valuenow={pct:.1f} aria-valuemin=0 aria-valuemax=100 title="{pct:.1f}% done, {len(running)} solving, {fpct:.1f}% failed"><i style="width:{pct:.2f}%"></i><s style="width:{spct:.2f}%"></s><u style="width:{fpct:.2f}%"></u></div>
-<p class=sub>ETA {fmt(eta) if eta else '–'}, done {finish} · gto-queue <b style="color:{svc_color}">{html.escape(svc)}</b> · gto-vm load {' '.join(load)} (4 cores), RAM {used:.1f}/{total_mem:.1f} GB{wk}</p>
+<p class=sub>ETA {fmt(eta) if eta else '–'}, done {finish} · gto-queue <b style="color:{svc_color}">{html.escape(svc)}</b> · gto-vm load {' '.join(load)} (4 cores), RAM {used:.1f}/{total_mem:.1f} GB</p>
 <div class=tiles>{tiles}</div>
 {fails}
 <section class=running><h3>Solving now <em>{len(running)}</em></h3><ul>{run_list or '<li><span>idle</span></li>'}</ul></section>

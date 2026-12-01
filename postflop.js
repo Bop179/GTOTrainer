@@ -250,16 +250,13 @@ async function postBegin(c) {
     const [v1, v3] = VERB[tag] || [`${tag.toLowerCase()} to`, `${tag.toLowerCase()}s to`];
     return { t: who(p, v1, v3) + (VERB[tag] && tag !== "Open" ? "" : " " + bb(to)), k: tag === "Fold" ? "Fold" : ["Limp", "Call", "Check"].includes(tag) ? "Call" : "Raise" };
   };
-  const hero = holeStr(...mine), vr = nodes[me ? "" : "0"], hr = nodes[me ? "0" : ""]; // villain's / your range at the flop
+  const hero = holeStr(...mine), vr = nodes[me ? "" : "0"]; // villain's range at the flop
   P = { postflop: true, scen, src: m.src || scen, me, sig, seat: [m.oop, m.ip], pot0: m.pot, stack: m.stack, board: [flop.slice(0, 2), flop.slice(2, 4), flop.slice(4)],
     flop, nodes, vr, k: "", street: 0, spent: [0, 0], put: [0, 0], tag: ["", ""], hist: [], over: false, answered: false, cards: c.cards, isNew: 3,
     // the hand so far: street names ({s}) and actions ({t, k}); a closing message ({t, end}) when it's over
     story: [{ s: "Preflop" }, ...[...z0.line, [p0, 0, key0.endsWith("FACINGLIMP") ? "Check" : "Call"]].map(told)] };
   P.hands = [];
   P.hands[me] = hero;
-  // TEMPORARY until the keep-every-hand re-solve (results/.since, 2026-11-15) finishes; then delete this and the "off && P.inRange" message in postAnswer.
-  // Your hand is in the flop range but may be missing later: flops solved before then dropped hands under 0.1% reach.
-  P.inRange = hr.hands.includes(hero);
   P.hands[1 - me] = vr.hands[pick(vr.hands.map((h, i) => cardsOf(h).some(x => mine.includes(x)) ? 0 : vr.reach[i]))];
   P.story.push({ s: "Flop" }); // the cards are on the board; the story only says who did what
   st.cur = P;
@@ -327,9 +324,7 @@ async function closeStreet() {
     const turn = await loadPiece(`${P.src}/${P.flop}/${swap ? c[0] + absent[0] : c}`, swap);
     live(h);
     P.nodes = { ...P.nodes, ...turn }; P.k = nk + "-" + c;
-    // TEMPORARY until the 2026-11-15 re-solve finishes: solves since 2026-11-13 keep the turn after a raised flop too;
-    // after that this only fires if a piece is missing
-    if (!P.nodes[P.k]) return end("The flop was raised, and turns after a raised flop aren't solved yet, so the hand ends here.");
+    if (!P.nodes[P.k]) return end("This turn isn't solved, so the hand ends here."); // a missing piece
   } else {
     if (!P.quiet) $("situation").innerHTML = '<span class="spin"></span>Solving the river…';
     await new Promise(r => setTimeout(r, 30)); // let the text paint: the solve blocks the page
@@ -492,8 +487,8 @@ async function postAnswer(i) {
   if (P.over || P.answered || P.busy || !cur().actions[i]) return;
   snap({ post: copyP(P) });
   P.answered = P.busy = true;
-  // h < 0: the solve has no strategy or EV for your hand here: it isn't in the preflop range, or (flops solved before
-  // 2026-11-15 only) its reach fell under 0.1% and it was trimmed. Play on ungraded; the buttons show the range's average mix instead.
+  // h < 0: the solve has no strategy or EV for your hand here (it isn't in the preflop range). Play on ungraded; the buttons
+  // show the range's average mix instead.
   const node = cur(), h = node.hands.indexOf(P.hands[P.me]), off = h < 0, f = off ? 0 : node.strat[i][h], raw = node.ev.map(e => e[h]), pot = potNow();
   const rawLoss = Math.max(...raw) - raw[i];
   const grade = off ? "" : f >= 25 || f >= 5 && rawLoss <= .02 * pot ? "great" : f >= 5 || f >= 1 && rawLoss <= .05 * pot || rawLoss <= .01 * pot ? "ok" : "bad";
@@ -548,8 +543,7 @@ async function postAnswer(i) {
   const why = para(`<b>${hand}</b> on ${P.board.map(cardText).join(" ")}<br>Pot ${bb(pot)} · ${P.me ? "in" : "out of"} position`)
     + `<div class="pills">${X.have.map(t => `<span class="pill" style="--c:var(--ok)">${t}</span>`).join("")}<span class="sub">Board: ${X.board}</span></div>`
     + para(rare) + `<div class="tiles">${X.tiles}</div>` + table
-    + para(off && P.inRange ? "Not graded: this flop was solved before every hand was kept, and the solver gets here with your hand so rarely (under 0.1%) that it was left out of this spot. It will be graded once this flop is re-solved. The % on each button is what its whole range does in this spot." // TEMPORARY, see P.inRange
-      : off ? "Not graded: your preflop play with this hand isn't in the solver's range, so it has no strategy for it here. The % on each button is what its whole range does in this spot."
+    + para(off ? "Not graded: your preflop play with this hand isn't in the solver's range, so it has no strategy for it here. The % on each button is what its whole range does in this spot."
       : loss < .005 ? "" : `Your pick gives up ${loss.toFixed(2)}bb against ${names[best]}${f >= 25 ? ", but the solver plays it often enough here that the gap is noise" : f < 1 ? ", and the solver never plays it here" : ""}.`)
     + `<details class="maths"${mathsOpen ? " open" : ""}><summary>Show the maths</summary>${X.maths.map(t => para(t)).join("")}`
     + (off || ev.every((e, j) => e === raw[j]) ? "" : para(`Tied EVs: the solver's raw EVs are ${names.map((n, j) => `${n} ${sbb(raw[j])}`).join(", ")}. `

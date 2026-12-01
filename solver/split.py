@@ -14,8 +14,8 @@
 # postflop.js decodePiece reads it. convert_v3.py rewrote the older pieces already on disk. Needs numpy (apt python3-numpy).
 # Turns that play the same are stored once: with suits the flop doesn't have, a turn in any of them is the first one's
 # piece with the two suits swapped (postflop.js does the swap).
-# Once split, a result is truncated to an empty marker with its mtime kept (run_queue.sh only looks at mtimes; worker_sync.sh
-# skips empty files), so ~/results costs no disk. Everything the trainer needs is in the pieces.
+# Once split, a result is truncated to an empty marker with its mtime kept (run_queue.sh only looks at mtimes), so
+# ~/results costs no disk. Everything the trainer needs is in the pieces.
 import collections, gzip, itertools, json, os, struct, sys
 import numpy as np
 

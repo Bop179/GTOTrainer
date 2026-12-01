@@ -135,14 +135,8 @@ Postflop covers heads-up pots only; 9-max reuses the 8-max solves once UTG has f
 
 **Machines and cost:**
 - gto-vm: Always Free A1, 4 OCPU / 24 GB, 150 GB data volume. It serves the pieces.
-- gto-worker: 60 OCPU / 360 GB on the $300 trial credits, from 2026-11-13. It runs 15 solves at once and syncs results to gto-vm every minute.
-- The free A1 allowance is 3,000 OCPU-h and 18,000 GB-h per calendar month, pooled across instances, and gto-vm alone uses nearly all of it. So the worker must be gone before December:
-  - it powers itself off on 2026-11-30 at 17:00 UTC;
-  - the Mac's launchd runs `solver/worker_down.sh` the same day, which terminates it and restores the free-only quota.
-- Expected spend: about $100 of credits.
-- Disk guards:
-  - under 10 GB free on /data, the worker is powered off (`~/worker_sync.sh`);
-  - under 8 GB, `run_queue.sh` stops.
+- gto-worker (2026-11-13 to 2026-12-01): 60 OCPU / 360 GB on the $300 trial credits, 15 solves at once, synced to gto-vm every minute. Terminated 2026-12-01 and the free-tier-only quota restored, because the free A1 allowance (3,000 OCPU-h and 18,000 GB-h a month) is pooled across instances and gto-vm alone uses nearly all of it.
+- Disk guard: under 8 GB free on /data, `run_queue.sh` stops.
 
 **Storage** (`solver/split.py`, 2026-11-15):
 - Each flop is cut into a flop piece and one piece per turn card. Pieces are gzipped binary: strategy 1 byte, EV 4 bytes, hands as card indices.
@@ -151,7 +145,7 @@ Postflop covers heads-up pots only; 9-max reuses the 8-max solves once UTG has f
 - A single-raised flop takes about 8 MB with every hand kept, down from 36 MB (raw copy plus base64 pieces).
 - Pieces are v3 since 2026-11-22: suit-mirrored hands stored once, hands sorted by EV, EVs stored as differences. About a third smaller than v2, with every number unchanged (`convert_v3.py` rewrote the old ones, `test_split.py` checks the format).
 
-- [x] Solver wrapper, job builder, queue runner (parallel claims, `REVERSE=1` on gto-vm so both machines follow the order from opposite ends), restart after a reboot.
+- [x] Solver wrapper, job builder, queue runner (parallel claims), restart after a reboot.
 - [x] River solver in the browser (2026-11-13): `river.js` and `river_wasm.js`, the same solver in WebAssembly. Under 0.1 s and 150 MB for a worst-case river; matches the native solver. Rebuild with `solver/build_wasm.sh`.
 - [x] Caddy on gto-vm serves `~/post` at `https://147-224-143-161.sslip.io/` (443 only, no directory listing, `Access-Control-Allow-Origin *` so `file://` can fetch). Cron re-splits every 10 minutes.
 - [x] Compact storage and suit-swapped turns (2026-11-15).
@@ -170,10 +164,10 @@ Postflop covers heads-up pots only; 9-max reuses the 8-max solves once UTG has f
     - every action's EV, the whole range's mix, and a 13x13 chart.
     - Laid out (2026-11-15) as three tiles (equity, outs, range rank), one table row per action (this hand, hands like it, EV) and the working under "Show the maths".
   - **Streets**: Preflop only (a hand that reaches the flop ends there) / Both (it plays on into a solved heads-up pot) / Play to postflop, which deals only spots that lead into a solved pot and adds a **start deciding on** Preflop / Flop / Turn / River line. From the flop on, preflop is skipped (the hand is dealt one that takes the line); the streets before yours play by the solver's strategy with nobody folding when they have another line, unseen behind a "Finding a hand…" spinner, and a line that still ends early (an all-in) is replayed on the same flop (30 tries, then another flop).
-  - A hand off the solver's line plays on ungraded (whole-range mix on the buttons) instead of ending. Once the re-solve is done, only a hand that was never in the flop range stays ungraded until the river.
+  - A hand that was never in the flop range (a preflop misplay) plays on ungraded (whole-range mix on the buttons) instead of ending.
   - Showdowns name the winner. Every ending other than your fold says why (multiway, unsolved pot, game or stack without postflop).
   - Check: `node solver/test_postways.js` (every scenario's spots exist, are found from the preflop line, and put in the solved pot).
-- [ ] Pre-solve everything (100bb re-solve with every hand from 2026-11-15 01:15Z, then 200bb): 51,158 solves, about 87 h on the worker, done around 2026-11-19. Progress: dashboard `solver/dashboard.py` (`ssh -N -L 8080:localhost:8080 gto-vm`).
+- [x] Pre-solve everything (100bb re-solve with every hand from 2026-11-15 01:15Z, then 200bb): 51,158 solved, 0 failed, done 2026-11-19. Progress: dashboard `solver/dashboard.py` (`ssh -N -L 8080:localhost:8080 gto-vm`).
 - [ ] Open TCP 443 to other users: ingress rule in the OCI security list, and `iptables -I INPUT 6 -p tcp --dport 443 -j ACCEPT` + `netfilter-persistent save` on the VM. Egress is free up to 10 TB a month.
 - [ ] Postflop hands in reviews (they are in the leak log already, without drills).
 - [ ] Maybe: grade a hand that was never in the flop range (a preflop misplay) as the closest hand that is, marked approximate.
@@ -186,10 +180,6 @@ Postflop covers heads-up pots only; 9-max reuses the 8-max solves once UTG has f
 - Re-raising a squeezer or cold 4-bettor gets a reply, from that seat's 3-bet-facing-a-4-bet spot.
 - Undo (⟲ beside Continue, or Z): takes back your last decision in the hand, preflop or postflop, with its grade, stats and leak-log entry; repeat to go further back.
 - Feedback "After the hand" (setting): no grades, stats or grade sounds until the hand is played out; then a strip of your decisions, first to last and coloured by grade, opens each one's analysis, graded buttons and chart.
-
-**Temporary, remove when done** (each marked TEMPORARY in the code):
-- After the keep-every-hand re-solve finishes: postflop.js `P.inRange` and its "solved before every hand was kept" message, and the "turns after a raised flop aren't solved yet" ending.
-- After gto-worker is terminated (by 2026-11-30): solver/worker_down.sh, the REVERSE option in run_queue.sh, the worker parts of dashboard.py, and ~/worker_sync.sh on gto-vm.
 
 ### 10. ✅ Custom spot solver (2026-11-16)
 
