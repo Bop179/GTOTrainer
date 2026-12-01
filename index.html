@@ -863,7 +863,7 @@ function meter(what, you, sol, n, lName, rName, tip) {
 // o: { name, unit, group, type, mix: row -> [solver fold %, bet/raise %] or null, by: [title, bucket fn], grid, drill }
 function leakSection(log, o) {
   if (!log.length) return "";
-  const bad = log.filter(e => e[2] === "bad"), acc = pctOf(log.length - bad.length, log.length);
+  const bad = log.filter(e => e[2] === "bad"), acc = pctOf(log.filter(e => e[2] === "great").length, log.length);
   const types = Object.entries(countBy(bad, e => o.type(e[3], e[4]))).sort((x, y) => y[1] - x[1]);
   const seen = countBy(log, o.group), missed = countBy(bad, o.group);
   const top = Object.entries(missed).filter(([k]) => seen[k] >= 3).sort((x, y) => y[1] - x[1] || y[1] / seen[y[0]] - x[1] / seen[x[0]]).slice(0, 8);
@@ -883,7 +883,7 @@ function leakSection(log, o) {
   const per100 = x => bb(x / log.length * 100);
   const sum = !bad.length ? "No mistakes yet." : `Your most common mistake is <b>${types[0][0].toLowerCase()}</b> (${pctOf(types[0][1], bad.length)}% of your mistakes)`
     + (top.length ? `, and your worst spot is <b>${top[0][0]}</b>: wrong ${top[0][1]} of ${seen[top[0][0]]} times.` : ".");
-  const buckets = Object.entries(countBy(log, o.by[1])).map(([k, t]) => [k, t, log.filter(e => o.by[1](e) === k && e[2] !== "bad").length]).sort((x, y) => x[2] / x[1] - y[2] / y[1]);
+  const buckets = Object.entries(countBy(log, o.by[1])).map(([k, t]) => [k, t, log.filter(e => o.by[1](e) === k && e[2] === "great").length]).sort((x, y) => x[2] / x[1] - y[2] / y[1]);
   // what you did against what the solver does, most often, in a leak
   const fix = k => { const m = Object.entries(countBy(bad.filter(e => o.group(e) === k), e => e[3] === e[4] ? "Right action, wrong size" : `You ${actWord(e[3])} → solver ${actWord(e[4])}`)).sort((x, y) => y[1] - x[1])[0]; return m ? m[0] : ""; };
   return `<section><h2>${o.name}</h2>
@@ -1291,10 +1291,11 @@ function undo() {
 
 // score a decision (preflop or postflop): header stats and the grade sound
 function tally(grade, quiet) {
-  st.hands++; if (grade !== "bad") st.right++;
-  st.streak = grade === "bad" ? 0 : st.streak + 1;
+  // only Correct counts as right; Mixed/Close neither extends nor breaks the streak
+  st.hands++; if (grade === "great") st.right++;
+  st.streak = grade === "bad" ? 0 : st.streak + (grade === "great");
   $("sHands").textContent = st.hands; $("sAcc").textContent = Math.round(st.right / st.hands * 100) + "%"; $("sStreak").textContent = st.streak;
-  if (!quiet) { play(grade); if (grade !== "bad" && st.streak % 10 === 0) play("streak"); }
+  if (!quiet) { play(grade); if (grade === "great" && st.streak % 10 === 0) play("streak"); }
 }
 // ---------- "Feedback after the hand" (cfg.later): nothing is graded on screen (stats and sounds included) until the hand is over;
 // then a strip of your decisions, first to last and coloured by grade, opens each one's analysis and chart ----------
@@ -1360,7 +1361,7 @@ function answer(a) {
     if (prog.log.length > 3000) prog.log.shift();
     srsMark(c.spot.key + "|" + c.hand, grade === "bad");
     saveProg();
-    if (st.drill) { st.drill.n++; if (grade !== "bad") st.drill.right++; drawDrill(); }
+    if (st.drill) { st.drill.n++; if (grade === "great") st.drill.right++; drawDrill(); }
   }
   play(a === "Fold" ? "deal" : "chip");
 
