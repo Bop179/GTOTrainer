@@ -549,7 +549,7 @@ async function postAnswer(i) {
     + para(off ? "Not graded: your preflop play with this hand isn't in the solver's range, so it has no strategy for it here. The % on each button is what its whole range does in this spot."
       : grade === "bad" && rawLoss > .03 * pot ? `Your pick gives up ${rawLoss.toFixed(2)}bb against ${names[best]}, ${Math.round(rawLoss / pot * 100)}% of the pot: over 3% is a mistake however often the solver plays it${f >= 1 ? ` (${Math.round(f)}% here)` : ""}.`
       : grade === "bad" ? `The solver ${f < 1 ? "never plays this" : `plays this ${Math.round(f)}% of the time`} with your hand and ${names[top]} ${Math.round(mix[top])}%: a gap of 40 points or more is a mistake. `
-        + (rawLoss <= .01 * pot ? `The EV cost is small (${rawLoss.toFixed(2)}bb, within 1% of the pot), but the trainer grades how the solver plays the hand: in a spot this close, the frequencies are what keep your range balanced for later streets.`
+        + (rawLoss <= .01 * pot ? `${loss < .005 ? `The EVs are tied within the solve's precision (raw difference ${rawLoss.toFixed(2)}bb)` : `The EV cost is small (${rawLoss.toFixed(2)}bb, within 1% of the pot)`}, but the trainer grades how the solver plays the hand: in a spot this close, the frequencies are what keep your range balanced for later streets.`
           : `It costs ${rawLoss.toFixed(2)}bb against ${names[best]}.`)
       : grade === "ok" ? `The solver plays this ${Math.round(f)}% with your hand, a real part of its mix, but prefers ${names[top]} (${Math.round(mix[top])}%): ${Math.round(mix[top] - f)} points apart. Within 20 is Correct.`
       : loss < .005 ? "" : `Your pick gives up ${loss.toFixed(2)}bb against ${names[best]}, but the solver plays it often enough here that the gap is noise.`)
