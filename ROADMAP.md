@@ -151,13 +151,12 @@ Postflop covers heads-up pots only; 9-max reuses the 8-max solves once UTG has f
 - [x] Compact storage and suit-swapped turns (2026-11-15).
 - [x] Postflop in the live hand (`postflop.js`): when preflop ends heads-up in a solved pot, the hand goes on to the flop.
   - The villain's hand is drawn from their flop range, and they play by sampling their strategy. The river is solved live from both players' turn ranges.
-  - Grading: frequency first, EV second (tightened 2026-12-01 after "too easy" feedback).
-    - Not graded when every action is within 1% of the pot of the best ("≈ Any option"): that's about the solve's precision. About 45% of flop decisions.
-    - Correct: within 3% of the pot and played 25%+, or played 5%+ within 2% of the pot.
-    - Mixed/Close: 5%+; or 1%+ within 5% of the pot; or within 1% of the pot.
-    - Otherwise a mistake.
-    - Accuracy, streak, drills and the Leaks log count only Correct (preflop too); Mixed/Close neither extends nor breaks a streak.
-    - Measured on 25 solved flops: a random click on a graded decision is Correct 49%, Mistake 42% (was 62% / 23%, with 77% shown as accuracy); copying the solver's mix scores 99%.
+  - Grading (made harsh 2026-12-01 after "too easy" feedback): every decision is graded by how the solver plays your hand, since many postflop spots are within a few % of the pot whatever you do and EV alone can't tell picks apart.
+    - Correct: within 3% of the pot, and played 30%+ or within 10 points of the hand's most played action.
+    - Mixed: played 10%+ and within 5% of the pot.
+    - Otherwise a mistake, however small its EV cost (the feedback says when the cost is under 1% of the pot).
+    - Accuracy, streak, drills and the Leaks log count only Correct (preflop too); Mixed neither extends nor breaks a streak.
+    - Measured on 25 solved flops and turns: a random click is Correct 41%, Mistake 50% (was 62% / 23%, with 77% shown as accuracy); always taking the solver's top action scores 99%, sampling its mix 93%.
   - Feedback:
     - your hand and draws, and the board texture;
     - the price to call, and your equity against villain's current range (exact, every runout);

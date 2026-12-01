@@ -479,11 +479,13 @@ const tiedEV = (ev, mix, pot) => {
   const m = mix.reduce((t, x, j) => t + x * ev[j], 0) / (mix.reduce((t, x) => t + x, 0) || 1), tied = ev.map(e => Math.abs(e - m) <= .01 * pot);
   return tied.filter(Boolean).length < 2 ? ev : ev.map((e, j) => tied[j] ? m : e);
 };
-// not graded when every action is within 1% of the pot of the best (about the solve's precision): any pick is fine there.
-// Otherwise frequency first, EV second: a small EV gap can't rescue an action the solver (almost) never takes, and a big one
-// (over 3% of the pot, past the noise of a mixed action in a common spot) can't be Correct however often the solver plays it.
-// right: within 3% and played 25%+, or 5%+ and within 2%. acceptable: played 5%+, or 1%+ and within 5%, or within 1%.
-// ponytail: thresholds are a judgment call (2026-12-01: a random click was Correct 61% / Mistake 23% of the time before)
+// graded by how the solver plays this hand, every decision (the user wants it harsh, 2026-12-01): many postflop spots are
+// within a few % of the pot whatever you do, so EV alone can't tell picks apart; frequency can. An EV gap over 3% of the
+// pot (past the noise of a mixed action in a common spot) still keeps an action from being Correct.
+// right: within 3% of the pot, and played 30%+ or within 10 points of the hand's most played action.
+// acceptable: played 10%+ and within 5% of the pot. Anything else is a mistake, however small its EV cost.
+// ponytail: thresholds are a judgment call. On 25 solved flops a random click is Correct 44% / Mistake 42%; always taking
+// the solver's top action is 100% Correct, sampling its mix 90% (8% Mixed).
 async function postAnswer(i) {
   if (P.over || P.answered || P.busy || !cur().actions[i]) return;
   snap({ post: copyP(P) });
@@ -491,9 +493,8 @@ async function postAnswer(i) {
   // h < 0: the solve has no strategy or EV for your hand here (it isn't in the preflop range). Play on ungraded; the buttons
   // show the range's average mix instead.
   const node = cur(), h = node.hands.indexOf(P.hands[P.me]), off = h < 0, f = off ? 0 : node.strat[i][h], raw = node.ev.map(e => e[h]), pot = potNow();
-  const rawLoss = Math.max(...raw) - raw[i], close = !off && Math.max(...raw) - Math.min(...raw) <= .01 * pot;
-  const grade = off || close ? "" : rawLoss <= .03 * pot && (f >= 25 || f >= 5 && rawLoss <= .02 * pot) ? "great"
-    : f >= 5 || f >= 1 && rawLoss <= .05 * pot || rawLoss <= .01 * pot ? "ok" : "bad";
+  const rawLoss = Math.max(...raw) - raw[i], most = off ? 0 : Math.max(...node.strat.map(s => s[h]));
+  const grade = off ? "" : rawLoss <= .03 * pot && (f >= 30 || f >= most - 10) ? "great" : f >= 10 && rawLoss <= .05 * pot ? "ok" : "bad";
   // shown EVs: the solves stop at about 1% of the pot, so actions whose EVs sit within 1% of the pot of the hand's EV under
   // the solver's mix are tied as far as the solve can tell; they all show that mixed EV (fold 90% at 0 and call 10% at +0.49
   // both show +0.05), so a 10% action never looks like a free 0.49bb the solver forgot to take
@@ -518,7 +519,7 @@ async function postAnswer(i) {
   const btns = $("actions").innerHTML; // the graded buttons stay up until you continue, though the hand has moved on
   const names = node.actions.map(actName), hand = cardsOf(P.hands[P.me]).map(cardText).join("");
   $("verdict").className = "verdict " + grade;
-  $("verdict").textContent = close ? "≈ Any option" : verdictText(grade, f);
+  $("verdict").textContent = verdictText(grade, f);
   // the grade is up (buttons, verdict, sound): let it paint before the analysis, whose exact flop equity can take a few hundred ms
   // on a phone. Not in "Feedback after the hand", where the graded buttons mustn't show yet.
   const h0 = P;
@@ -546,9 +547,12 @@ async function postAnswer(i) {
     + `<div class="pills">${X.have.map(t => `<span class="pill" style="--c:var(--ok)">${t}</span>`).join("")}<span class="sub">Board: ${X.board}</span></div>`
     + para(rare) + `<div class="tiles">${X.tiles}</div>` + table
     + para(off ? "Not graded: your preflop play with this hand isn't in the solver's range, so it has no strategy for it here. The % on each button is what its whole range does in this spot."
-      : close ? `Not graded: every option here is within 1% of the pot (${bb(.01 * pot)}) of the best, about as close as the solve can tell apart, so any of them is fine.`
-      : loss < .005 ? "" : `Your pick gives up ${loss.toFixed(2)}bb against ${names[best]}${f < 25 ? (f < 1 ? ", and the solver never plays it here" : "")
-        : grade === "great" ? ", but the solver plays it often enough here that the gap is noise" : `. The solver still plays it ${Math.round(f)}% here, but a gap over 3% of the pot is more than solver noise`}.`)
+      : grade === "bad" && f < 10 ? `The solver ${f < 1 ? "never plays this" : `plays this only ${Math.round(f)}% of the time`} with your hand; it ${mix[top] >= 90 ? "almost always" : "mostly"} plays ${names[top]} (${Math.round(mix[top])}%). `
+        + (rawLoss <= .01 * pot ? `The EV cost is small (${rawLoss.toFixed(2)}bb, within 1% of the pot), but the trainer grades how the solver plays the hand: in a spot this close, the frequencies are what keep your range balanced for later streets.`
+          : `It costs ${rawLoss.toFixed(2)}bb against ${names[best]}.`)
+      : f >= 10 && rawLoss > .03 * pot ? `Your pick gives up ${rawLoss.toFixed(2)}bb against ${names[best]}. The solver still plays it ${Math.round(f)}% here, but a gap over ${rawLoss > .05 * pot ? 5 : 3}% of the pot is more than solver noise.`
+      : grade === "ok" ? `The solver plays this ${Math.round(f)}% with your hand, a real part of its mix, but it prefers ${names[top]} (${Math.round(mix[top])}%).`
+      : loss < .005 ? "" : `Your pick gives up ${loss.toFixed(2)}bb against ${names[best]}, but the solver plays it often enough here that the gap is noise.`)
     + `<details class="maths"${mathsOpen ? " open" : ""}><summary>Show the maths</summary>${X.maths.map(t => para(t)).join("")}`
     + (off || ev.every((e, j) => e === raw[j]) ? "" : para(`Tied EVs: the solver's raw EVs are ${names.map((n, j) => `${n} ${sbb(raw[j])}`).join(", ")}. `
       + `The solves stop once they're accurate to about 1% of the pot (${bb(.01 * pot)} here), so actions within that of the hand's EV under the solver's mix `
