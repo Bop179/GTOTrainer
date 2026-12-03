@@ -1,6 +1,6 @@
 SPEC.md
 .DS_Store
-.claude/
+gw/
 __pycache__/
 solver/target/
 solver/jobs/

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack the GTO Wizard per-action EV reads (.claude/gw*_ev.json, ROADMAP item 8) into ev.js.
+"""Pack the GTO Wizard per-action EV reads (gw/gw*_ev.json, ROADMAP item 8) into ev.js.
 Re-run after each daily pull: python3 build_ev.py
 ev.js: EV[spot key] = 169 rows in HANDS order, [allin, raise, call, fold] in bb like SPOTS' columns, null where not offered."""
 import json, pathlib
@@ -14,7 +14,7 @@ LIMP = ["SB/BB/FACINGLIMP", "BB/SB/LIMP_FACING2B", "SB/BB/LIMP_FACING3B",
         "BB/SB/LIMP_FACING4B", "SB/BB/LIMP_FACING5B", "BB/SB/LIMP_FACING6B"]
 
 ev = {}
-for f in sorted((ROOT / ".claude").glob("gw*_ev.json")):
+for f in sorted((ROOT / "gw").glob("gw*_ev.json")):
     for key, node in json.loads(f.read_text()).items():
         if "|" in key:  # "8max/100bb|F-F-F-F-F-F-C-R3.5": the limp line, one node per action after the limp
             gs, pa = key.split("|"); acts = pa.split("-"); n = acts.index("C")
