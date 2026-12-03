@@ -4,3 +4,6 @@ gw/
 __pycache__/
 solver/target/
 solver/jobs/
+.claude/
+CLAUDE.md
+CLAUDE.local.md
