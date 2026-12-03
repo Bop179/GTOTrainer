@@ -168,7 +168,7 @@ Postflop covers heads-up pots only; 9-max reuses the 8-max solves once UTG has f
   - A hand that was never in the flop range (a preflop misplay) plays on ungraded (whole-range mix on the buttons) instead of ending.
   - Showdowns name the winner. Every ending other than your fold says why (multiway, unsolved pot, game or stack without postflop).
   - Check: `node solver/test_postways.js` (every scenario's spots exist, are found from the preflop line, and put in the solved pot).
-- [x] Pre-solve everything (100bb re-solve with every hand from 2026-11-15 01:15Z, then 200bb): 51,158 solved, 0 failed, done 2026-11-19. Progress: dashboard `solver/dashboard.py` (`ssh -N -L 8080:localhost:8080 gto-vm`).
+- [x] Pre-solve everything (100bb re-solve with every hand from 2026-11-15 01:15Z, then 200bb): 51,158 solved, 0 failed, done 2026-11-19. Progress was on the dashboard `solver/dashboard.py` (`ssh -N -L 8080:localhost:8080 gto-vm`); it, the stall watchdog and the split cron were switched off on the VM on 2026-12-03, and the VM's `/app/` copy of the trainer was removed (GitHub Pages is the only site).
 - [ ] Open TCP 443 to other users: ingress rule in the OCI security list, and `iptables -I INPUT 6 -p tcp --dport 443 -j ACCEPT` + `netfilter-persistent save` on the VM. Egress is free up to 10 TB a month.
 - [ ] Postflop hands in reviews (they are in the leak log already, without drills).
 - [ ] Maybe: grade a hand that was never in the flop range (a preflop misplay) as the closest hand that is, marked approximate.

@@ -4,11 +4,9 @@ A trainer for No-Limit Hold'em cash games. You get dealt a hand at a spot, pick 
 
 ## Run it
 
-Open it online, always the latest version:
-- https://bop179.github.io/GTOTrainer/ (GitHub Pages, updates a minute or two after a push)
-- https://147-224-143-161.sslip.io/app/ (the solver VM, which pulls the repo every 5 minutes)
+Open it online, always the latest version: https://bop179.github.io/GTOTrainer/ (GitHub Pages, updates a minute or two after a push).
 
-Or open `index.html` from a download. Preflop works offline; postflop always needs the VM, and when the VM can't be reached the trainer simply plays preflop only. Settings and progress are saved per browser and per site, so each link (and a downloaded copy) keeps its own.
+Or open `index.html` from a download. Preflop works offline; postflop always needs the VM, and when the VM can't be reached the trainer simply plays preflop only. Settings and progress are saved per browser and per site, so the site and a downloaded copy each keep their own.
 
 ## Using it
 

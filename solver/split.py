@@ -1,4 +1,4 @@
-# python3 -I split.py results_dir out_dir   (run on the VM by cron every 10 minutes)
+# python3 -I split.py results_dir out_dir   (ran on the VM by cron every 10 minutes until 2026-12-03, when every solve was split; run it by hand after new solves)
 # Splits each results/<scenario>/<flop>.json.gz (gto-solve output) into the pieces the trainer's postflop mode loads one at a
 # time: out/<scenario>/<flop>/flop.bin (flop nodes) and out/<scenario>/<flop>/<turn card>.bin (that turn's nodes), plus
 # out/index.js listing what's there (a script: POST_INDEX = {...}).
